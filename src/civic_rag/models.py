@@ -85,6 +85,7 @@ class RetrievalResult(BaseModel):
     bm25_score: float | None = None
     bm25_rank: int | None = None
     rrf_score: float
+    rerank_score: float | None = None
     retrieval_mode: RetrievalMode = "hybrid"
 
 
@@ -101,3 +102,75 @@ class IngestionOutcome(BaseModel):
     page_count: int
     chunk_count: int
     content_hash: str
+
+
+class Citation(BaseModel):
+    """Verifiable source citation resolved strictly from a retrieved chunk."""
+
+    chunk_id: int
+    document_id: int
+    title: str
+    doc_family: str
+    year: int
+    section: str
+    page: int
+    label: str
+
+
+class EscalationDraft(BaseModel):
+    """Structured human-in-the-loop escalation payload for municipal staff."""
+
+    suggested_department: str
+    citizen_question: str
+    reason: str
+    checked_sources: list[str] = Field(default_factory=list)
+    draft_message: str
+    priority: Literal["normal", "high"] = "normal"
+
+
+class QueryRequest(BaseModel):
+    """HTTP payload for grounded municipal RAG queries."""
+
+    question: str = Field(..., min_length=2, max_length=2000)
+    top_k: int = Field(default=5, ge=1, le=20)
+    mode: RetrievalMode = "hybrid"
+    only_active: bool = True
+    rerank: bool | None = None
+
+
+class QueryResponse(BaseModel):
+    """Structured, grounded RAG response with full retrieval transparency."""
+
+    question: str
+    answer: str
+    citations: list[Citation] = Field(default_factory=list)
+    retrieved_chunks: list[RetrievalResult] = Field(default_factory=list)
+    grounded: bool
+    abstained: bool
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    abstention_reason: str | None = None
+    escalation_draft: EscalationDraft | None = None
+    retrieval_mode: RetrievalMode = "hybrid"
+    reranked: bool = False
+    latency_ms: float = 0.0
+
+
+class ProviderHealth(BaseModel):
+    """Operational status for an external or local dependency."""
+
+    provider: str
+    model: str
+    ok: bool
+    detail: str = ""
+
+
+class HealthResponse(BaseModel):
+    """Service health overview returned by GET /api/health."""
+
+    status: Literal["ok", "degraded"]
+    database_ok: bool
+    pgvector_ok: bool
+    embeddings: ProviderHealth
+    llm: ProviderHealth
+    documents_total: int = 0
+    documents_active: int = 0

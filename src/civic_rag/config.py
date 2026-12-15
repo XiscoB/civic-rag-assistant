@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -61,12 +61,17 @@ class Settings(BaseSettings):
         description="OpenAI-compatible embeddings API key (server-side only).",
     )
 
-    # LLM (configured here for forward compatibility with Spec 002)
+    # LLM
     llm_provider: Literal["ollama", "openai_compatible", "mock"] = Field(
         default="ollama",
     )
     llm_model: str = Field(default="qwen2.5:7b-instruct")
-    llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    llm_temperature: float | None = Field(
+        default=0.0,
+        ge=0.0,
+        le=2.0,
+        description="Optional sampling temperature. Set empty/None for models that reject temperature.",
+    )
     llm_timeout_seconds: float = Field(default=60.0, gt=0)
     llm_api_base_url: str = Field(default="")
     llm_api_key: str = Field(default="")
@@ -85,13 +90,30 @@ class Settings(BaseSettings):
         description="Overlap length used when splitting oversized articles.",
     )
 
-    # Hybrid retrieval & RRF
+    # Hybrid retrieval, reranking & grounding
     retrieval_top_k_vector: int = Field(default=10, ge=1, le=100)
     retrieval_top_k_bm25: int = Field(default=10, ge=1, le=100)
     retrieval_top_k_final: int = Field(default=5, ge=1, le=50)
     rrf_k: int = Field(default=60, ge=1, le=500)
     min_evidence_rrf_score: float = Field(default=0.012, ge=0.0)
+    min_evidence_vector_score: float = Field(
+        default=0.54,
+        ge=0.0,
+        le=1.0,
+        description="Minimum top cosine similarity required before invoking grounded generation.",
+    )
     low_confidence_threshold: float = Field(default=0.55, ge=0.0, le=1.0)
+    reranker_mode: Literal["none", "heuristic", "llm"] = Field(
+        default="none",
+        description="Optional post-RRF reranker strategy.",
+    )
+
+    @field_validator("llm_temperature", mode="before")
+    @classmethod
+    def _empty_temp_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 @lru_cache(maxsize=1)
