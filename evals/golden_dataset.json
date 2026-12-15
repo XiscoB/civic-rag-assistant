@@ -1,0 +1,260 @@
+[
+  {
+    "id": "direct-01",
+    "category": "direct",
+    "question": "¿En qué horario se pueden hacer obras menores un sábado no festivo y se permite usar martillo neumático?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "ordenanza_ruidos_obras", "section_contains": "Artículo 3"}
+    ],
+    "required_terms": ["09:30", "14:00", "prohibido"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "direct-02",
+    "category": "direct",
+    "question": "¿Cuál es el límite máximo de decibelios transmitidos a un dormitorio durante el periodo nocturno?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "ordenanza_ruidos_obras", "section_contains": "Artículo 4"}
+    ],
+    "required_terms": ["25"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "direct-03",
+    "category": "direct",
+    "question": "¿Cuánto cuesta el volante de empadronamiento y cuánto tarda en expedirse por Sede Electrónica?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "catalogo_tramites", "section_contains": "Ficha 3"}
+    ],
+    "required_terms": ["gratuito", "inmediat"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "direct-04",
+    "category": "direct",
+    "question": "¿A qué hora deben cerrar las terrazas en verano un viernes en Plaza del Mercado (Zona Acústicamente Saturada)?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "bando_terrazas", "section_contains": "Artículo 3"}
+    ],
+    "required_terms": ["01:00"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "direct-05",
+    "category": "direct",
+    "question": "¿Hasta qué hora pueden abrir las terrazas durante las Fiestas Patronales de agosto de 2026?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "bando_terrazas", "section_contains": "Artículo 3"}
+    ],
+    "required_terms": ["02:30", "14", "18"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "direct-06",
+    "category": "direct",
+    "question": "¿Cuál es el importe de la multa por infracciones muy graves en la ordenanza de ruidos y obras menores?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "ordenanza_ruidos_obras", "section_contains": "Artículo 6"}
+    ],
+    "required_terms": ["1.501", "3.000"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "multi-01",
+    "category": "multi_doc",
+    "question": "Quiero poner un vado permanente en Zona A: ¿qué documentos necesito presentar y cuánto cuesta el metro lineal al año?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "catalogo_tramites", "section_contains": "Ficha 1"},
+      {"doc_family": "ordenanza_fiscal_vados", "section_contains": "Artículo 4"}
+    ],
+    "required_terms": ["45", "1:50", "304"],
+    "forbidden_terms": ["38,00", "38 €"]
+  },
+  {
+    "id": "multi-02",
+    "category": "multi_doc",
+    "question": "Voy a reformar el baño por 12.000 euros sin tocar estructura: ¿es obra menor y qué formulario y tasa de tramitación debo presentar?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "ordenanza_ruidos_obras", "section_contains": "Artículo 2"},
+      {"doc_family": "catalogo_tramites", "section_contains": "Ficha 2"}
+    ],
+    "required_terms": ["obra menor", "DR-02", "40"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "multi-03",
+    "category": "multi_doc",
+    "question": "Quiero pedir licencia de terraza de verano: ¿qué cobertura mínima de seguro de responsabilidad civil necesito y hasta qué hora puedo abrir un sábado en julio fuera de ZAS?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "catalogo_tramites", "section_contains": "Ficha 4"},
+      {"doc_family": "bando_terrazas", "section_contains": "Artículo 2"}
+    ],
+    "required_terms": ["300.000", "01:30"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "multi-04",
+    "category": "multi_doc",
+    "question": "¿Qué paso libre peatonal mínimo exige una terraza y cuántos días de suspensión supone cometer dos infracciones de horario en la misma temporada?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "catalogo_tramites", "section_contains": "Ficha 4"},
+      {"doc_family": "bando_terrazas", "section_contains": "Artículo 4"}
+    ],
+    "required_terms": ["1,80", "15"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "multi-05",
+    "category": "multi_doc",
+    "question": "Tras presentar la Declaración Responsable de obra menor, ¿cuándo puedo empezar la obra y qué obligación de señalización tengo en el portal?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "catalogo_tramites", "section_contains": "Ficha 2"},
+      {"doc_family": "ordenanza_ruidos_obras", "section_contains": "Artículo 5"}
+    ],
+    "required_terms": ["día siguiente", "portal"],
+    "forbidden_terms": []
+  },
+  {
+    "id": "multi-06",
+    "category": "multi_doc",
+    "question": "Para solicitar un vado permanente, ¿cuál es el plazo máximo de resolución del Ayuntamiento y cuánto cuesta la placa homologada de alta?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "catalogo_tramites", "section_contains": "Ficha 1"},
+      {"doc_family": "ordenanza_fiscal_vados", "section_contains": "Artículo 4"}
+    ],
+    "required_terms": ["30 días", "35"],
+    "forbidden_terms": ["28,00", "28 €"]
+  },
+  {
+    "id": "validity-01",
+    "category": "temporal_validity",
+    "question": "¿Cuál es la tarifa anual vigente por metro lineal para un vado en Zona A (centro y eje comercial)?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "ordenanza_fiscal_vados", "section_contains": "Artículo 4"}
+    ],
+    "required_terms": ["45"],
+    "forbidden_terms": ["38,00", "38 €", "38 euros"]
+  },
+  {
+    "id": "validity-02",
+    "category": "temporal_validity",
+    "question": "¿Cuánto cuesta actualmente el metro lineal al año de un vado en Zona B residencial?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "ordenanza_fiscal_vados", "section_contains": "Artículo 4"}
+    ],
+    "required_terms": ["32"],
+    "forbidden_terms": ["27,50", "27.50"]
+  },
+  {
+    "id": "validity-03",
+    "category": "temporal_validity",
+    "question": "¿Cuál es la tarifa vigente de vado por metro lineal y año en Zona C (polígonos industriales)?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "ordenanza_fiscal_vados", "section_contains": "Artículo 4"}
+    ],
+    "required_terms": ["22,50"],
+    "forbidden_terms": ["19,00", "19 €", "19 euros"]
+  },
+  {
+    "id": "validity-04",
+    "category": "temporal_validity",
+    "question": "¿Cuánto cuesta la tasa única de expedición y entrega de la placa homologada de vado en el alta?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "ordenanza_fiscal_vados", "section_contains": "Artículo 4"}
+    ],
+    "required_terms": ["35"],
+    "forbidden_terms": ["28,00", "28 €", "28 euros"]
+  },
+  {
+    "id": "validity-05",
+    "category": "temporal_validity",
+    "question": "¿Qué porcentaje de bonificación fiscal del vado existe para titulares con tarjeta PMR y para garajes comunitarios con recarga eléctrica?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "ordenanza_fiscal_vados", "section_contains": "Artículo 5"}
+    ],
+    "required_terms": ["50%", "25%"],
+    "forbidden_terms": ["40%", "20%"]
+  },
+  {
+    "id": "validity-06",
+    "category": "temporal_validity",
+    "question": "¿En qué fechas es el periodo voluntario de pago de la tasa de vados y qué descuento aplica por domiciliación bancaria?",
+    "should_abstain": false,
+    "expected_targets": [
+      {"doc_family": "ordenanza_fiscal_vados", "section_contains": "Artículo 6"}
+    ],
+    "required_terms": ["1 de abril", "30 de junio", "3%"],
+    "forbidden_terms": ["1 de mayo"]
+  },
+  {
+    "id": "abstain-01",
+    "category": "abstention",
+    "question": "¿Hay alguna subvención municipal en 2026 para instalar aerotermia o placas solares en viviendas?",
+    "should_abstain": true,
+    "expected_targets": [],
+    "required_terms": [],
+    "forbidden_terms": []
+  },
+  {
+    "id": "abstain-02",
+    "category": "abstention",
+    "question": "¿Cuánto cuesta el bono mensual de la piscina municipal climatizada para empadronados?",
+    "should_abstain": true,
+    "expected_targets": [],
+    "required_terms": [],
+    "forbidden_terms": []
+  },
+  {
+    "id": "abstain-03",
+    "category": "abstention",
+    "question": "¿Cuál es el tipo impositivo del IBI urbano y el plazo de pago de la plusvalía municipal en 2026?",
+    "should_abstain": true,
+    "expected_targets": [],
+    "required_terms": [],
+    "forbidden_terms": []
+  },
+  {
+    "id": "abstain-04",
+    "category": "abstention",
+    "question": "¿Qué horario de apertura tiene la biblioteca municipal los domingos por la tarde?",
+    "should_abstain": true,
+    "expected_targets": [],
+    "required_terms": [],
+    "forbidden_terms": []
+  },
+  {
+    "id": "abstain-05",
+    "category": "abstention",
+    "question": "¿Cuál es la tasa por celebrar una boda civil en el salón de plenos del Ayuntamiento?",
+    "should_abstain": true,
+    "expected_targets": [],
+    "required_terms": [],
+    "forbidden_terms": []
+  },
+  {
+    "id": "abstain-06",
+    "category": "abstention",
+    "question": "¿Qué multa se impone por pasear un perro suelto sin correa en los parques municipales?",
+    "should_abstain": true,
+    "expected_targets": [],
+    "required_terms": [],
+    "forbidden_terms": []
+  }
+]
