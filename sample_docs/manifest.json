@@ -1,0 +1,37 @@
+[
+  {
+    "filename": "ordenanza_fiscal_vados_2025.pdf",
+    "title": "Ordenanza Fiscal Reguladora de la Tasa de Vados (Ejercicio 2025)",
+    "doc_family": "ordenanza_fiscal_vados",
+    "year": 2025,
+    "expected_vigente": false
+  },
+  {
+    "filename": "ordenanza_fiscal_vados_2026.pdf",
+    "title": "Ordenanza Fiscal Reguladora de la Tasa de Vados (Ejercicio 2026)",
+    "doc_family": "ordenanza_fiscal_vados",
+    "year": 2026,
+    "expected_vigente": true
+  },
+  {
+    "filename": "ordenanza_ruidos_obras_menores_2026.pdf",
+    "title": "Ordenanza Municipal de Protección contra Ruidos y Obras Menores (2026)",
+    "doc_family": "ordenanza_ruidos_obras",
+    "year": 2026,
+    "expected_vigente": true
+  },
+  {
+    "filename": "catalogo_tramites_municipales_2026.pdf",
+    "title": "Catálogo de Trámites y Procedimientos Municipales (2026)",
+    "doc_family": "catalogo_tramites",
+    "year": 2026,
+    "expected_vigente": true
+  },
+  {
+    "filename": "bando_verano_terrazas_2026.pdf",
+    "title": "Bando Municipal de Horarios de Terrazas — Temporada de Verano 2026",
+    "doc_family": "bando_terrazas",
+    "year": 2026,
+    "expected_vigente": true
+  }
+]
