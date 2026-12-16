@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Atención Ciudadana | Ayuntamiento de Ejemplo</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="page-kiosk">
+  <a href="#main-content" class="skip-link visually-hidden">Saltar al contenido principal</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21h18"/>
+            <path d="M5 21V7l7-4 7 4v14"/>
+            <path d="M9 21v-6h6v6"/>
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">Ayuntamiento de Ejemplo · Oficina Virtual</p>
+          <h1 id="main-content" tabindex="-1">Asistente de Atención Ciudadana</h1>
+        </div>
+      </div>
+
+      <nav class="mode-nav" aria-label="Modo de aplicación">
+        <a href="/" class="mode-link" aria-current="page">Atención Ciudadana</a>
+        <a href="/admin" class="mode-link">Gestión y Auditoría</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container kiosk-shell">
+    <section class="kiosk-hero card" aria-labelledby="kiosk-welcome-heading">
+      <div class="kiosk-hero-top">
+        <div>
+          <h2 id="kiosk-welcome-heading">¿En qué trámite municipal puedo ayudarte hoy?</h2>
+          <p class="muted">
+            Consulto exclusivamente las ordenanzas y fichas de trámites vigentes del Ayuntamiento de Ejemplo. Si tu consulta no figura en la normativa publicada, te ayudo a derivarla al departamento correspondiente.
+          </p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="clear-thread-btn" hidden>
+          Nueva consulta
+        </button>
+      </div>
+
+      <div class="kiosk-suggestions" id="kiosk-suggestions">
+        <p class="presets-label" id="kiosk-presets-label">Consultas frecuentes:</p>
+        <div class="presets-grid" role="group" aria-labelledby="kiosk-presets-label">
+          <button type="button" class="preset-btn kiosk-preset" data-question="Quiero poner un vado permanente en Zona A: ¿qué documentos necesito presentar y cuánto cuesta el metro lineal al año?">
+            <span class="preset-tag">Movilidad y Vados</span>
+            <span>Requisitos y coste anual de un vado permanente</span>
+          </button>
+          <button type="button" class="preset-btn kiosk-preset" data-question="¿En qué horario se pueden hacer obras menores un sábado no festivo y se permite usar martillo neumático?">
+            <span class="preset-tag">Obras Menores</span>
+            <span>Horarios permitidos para reformas el sábado</span>
+          </button>
+          <button type="button" class="preset-btn kiosk-preset" data-question="¿Cuánto cuesta el volante de empadronamiento y cuánto tarda en expedirse por Sede Electrónica?">
+            <span class="preset-tag">Padrón Municipal</span>
+            <span>Volante de empadronamiento: coste y plazo</span>
+          </button>
+          <button type="button" class="preset-btn kiosk-preset" data-question="¿Hay alguna subvención municipal en 2026 para instalar aerotermia o placas solares en viviendas?">
+            <span class="preset-tag">Ayudas y Subvenciones</span>
+            <span>Subvenciones municipales para aerotermia</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="kiosk-thread-section" aria-label="Conversación de atención ciudadana">
+      <ol id="chat-thread" class="chat-thread"></ol>
+      <div id="kiosk-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <section class="card kiosk-composer-card" aria-label="Enviar consulta">
+      <form id="kiosk-form" class="kiosk-form" novalidate>
+        <div class="field-group">
+          <label for="kiosk-question-input">Escribe tu pregunta sobre trámites, tasas, horarios u ordenanzas</label>
+          <textarea
+            id="kiosk-question-input"
+            name="question"
+            rows="2"
+            required
+            minlength="2"
+            placeholder="Ej.: ¿Qué horario tienen las terrazas de verano los viernes y sábados?"
+          ></textarea>
+        </div>
+
+        <div class="kiosk-composer-footer">
+          <div class="kiosk-voice-inline" id="kiosk-voice-wrap" hidden>
+            <label for="kiosk-audio-input" class="btn btn-secondary btn-compact">
+              Adjuntar audio (.wav/.mp3/.ogg)
+            </label>
+            <input type="file" id="kiosk-audio-input" class="visually-hidden" accept=".wav,.ogg,.mp3,.webm,.m4a">
+            <span id="kiosk-audio-name" class="muted small"></span>
+            <button type="button" class="btn btn-secondary btn-compact" id="kiosk-voice-send-btn" hidden>
+              Enviar audio
+            </button>
+          </div>
+          <p class="muted small" id="kiosk-disclaimer">
+            Información orientativa basada en normativa vigente · Sin registro obligatorio
+          </p>
+          <button type="submit" class="btn btn-primary" id="kiosk-submit-btn">
+            Consultar
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Ayuntamiento de Ejemplo · Servicio de Información Ciudadana (Demo sintética)</span>
+      <a href="/admin">Acceso personal municipal · Gestión y Auditoría →</a>
+    </div>
+  </footer>
+
+  <script type="module" src="/static/kiosk.js"></script>
+</body>
+</html>
