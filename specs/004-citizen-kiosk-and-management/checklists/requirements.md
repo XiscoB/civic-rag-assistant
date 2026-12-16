@@ -2,7 +2,7 @@
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-16
-**Feature**: [spec.md](file:///d:/DevStuff/civic-rag-assistant/specs/004-citizen-kiosk-and-management/spec.md)
+**Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 

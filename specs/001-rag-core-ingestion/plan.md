@@ -1,6 +1,6 @@
 # Implementation Plan: Core Municipal Document Ingestion & Hybrid Retrieval
 
-**Branch**: `001-rag-core-ingestion` | **Date**: 2026-12-15 | **Spec**: [spec.md](file:///d:/DevStuff/civic-rag-assistant/specs/001-rag-core-ingestion/spec.md)
+**Branch**: `001-rag-core-ingestion` | **Date**: 2026-12-15 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/001-rag-core-ingestion/spec.md`
 

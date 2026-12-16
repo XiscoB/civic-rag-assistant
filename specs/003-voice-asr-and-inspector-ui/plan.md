@@ -1,6 +1,6 @@
 # Implementation Plan: Optional Local Voice ASR & Technical RAG Inspector UI
 
-**Branch**: `003-voice-asr-and-inspector-ui` | **Date**: 2026-12-16 | **Spec**: [spec.md](file:///d:/DevStuff/civic-rag-assistant/specs/003-voice-asr-and-inspector-ui/spec.md)
+**Branch**: `003-voice-asr-and-inspector-ui` | **Date**: 2026-12-16 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/003-voice-asr-and-inspector-ui/spec.md`
 

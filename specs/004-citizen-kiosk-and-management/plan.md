@@ -1,6 +1,6 @@
 # Implementation Plan: Citizen Kiosk Mode, Persistent Query Audit History & Municipal Management Console
 
-**Branch**: `004-citizen-kiosk-and-management` | **Date**: 2026-12-16 | **Spec**: [spec.md](file:///d:/DevStuff/civic-rag-assistant/specs/004-citizen-kiosk-and-management/spec.md)
+**Branch**: `004-citizen-kiosk-and-management` | **Date**: 2026-12-16 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/004-citizen-kiosk-and-management/spec.md`
 

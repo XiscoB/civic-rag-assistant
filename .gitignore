@@ -35,9 +35,9 @@ htmlcov/
 .env.local
 .env.*.local
 
-# Agent local files & private working prompt
+# Agent local files & private working prompts
 .agents/
-PROMPT-rag-municipal-speckit.md
+PROMPT-*.md
 
 # OS & editors
 .DS_Store

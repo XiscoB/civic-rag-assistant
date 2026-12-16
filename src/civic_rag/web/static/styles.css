@@ -1608,7 +1608,7 @@ details[open] > summary::before {
 
 .history-table th,
 .history-table td {
-  padding: 0.72rem 0.65rem;
+  padding: 0.65rem 0.48rem;
   text-align: left;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
@@ -1656,11 +1656,11 @@ details[open] > summary::before {
 
 .cell-id {
   white-space: nowrap;
-  min-width: 118px;
+  min-width: 108px;
 }
 
 .cell-question {
-  min-width: 220px;
+  min-width: 165px;
 }
 
 .history-question-text {
@@ -1727,13 +1727,15 @@ details[open] > summary::before {
 }
 
 .row-ticket-btn {
-  display: inline-block;
+  display: block;
+  width: fit-content;
+  margin-bottom: 0.2rem;
   padding: 0.12rem 0.45rem;
   border-radius: var(--radius-sm);
   background: var(--warn-bg);
   color: var(--warn-text);
   border: 1px solid var(--warn-border);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
 }
 
 .validity-pill.neutral {

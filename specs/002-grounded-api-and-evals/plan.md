@@ -1,6 +1,6 @@
 # Implementation Plan: Grounded RAG REST API, Citation Verification, Abstention & Automated Evaluation Suite
 
-**Branch**: `002-grounded-api-and-evals` | **Date**: 2026-12-15 | **Spec**: [spec.md](file:///d:/DevStuff/civic-rag-assistant/specs/002-grounded-api-and-evals/spec.md)
+**Branch**: `002-grounded-api-and-evals` | **Date**: 2026-12-15 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/002-grounded-api-and-evals/spec.md`
 

@@ -2,7 +2,7 @@
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-15
-**Feature**: [spec.md](file:///d:/DevStuff/civic-rag-assistant/specs/001-rag-core-ingestion/spec.md)
+**Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
