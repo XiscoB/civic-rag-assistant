@@ -155,6 +155,23 @@ class QueryResponse(BaseModel):
     latency_ms: float = 0.0
 
 
+class TranscriptionResult(BaseModel):
+    """Structured local speech-to-text output returned by an ASR provider."""
+
+    text: str
+    language: str = "es"
+    duration_seconds: float = Field(default=0.0, ge=0.0)
+    device_used: str = "cpu"
+    hotwords_applied: list[str] = Field(default_factory=list)
+
+
+class VoiceQueryResponse(BaseModel):
+    """Combined voice transcription + grounded RAG response for POST /api/query/voice."""
+
+    transcription: TranscriptionResult
+    rag: QueryResponse
+
+
 class ProviderHealth(BaseModel):
     """Operational status for an external or local dependency."""
 
@@ -172,5 +189,6 @@ class HealthResponse(BaseModel):
     pgvector_ok: bool
     embeddings: ProviderHealth
     llm: ProviderHealth
+    asr: ProviderHealth | None = None
     documents_total: int = 0
     documents_active: int = 0

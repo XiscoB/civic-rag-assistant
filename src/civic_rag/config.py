@@ -108,6 +108,31 @@ class Settings(BaseSettings):
         description="Optional post-RRF reranker strategy.",
     )
 
+    # Optional Voice / ASR (requires `uv sync --extra voice`)
+    asr_enabled: bool = Field(
+        default=False,
+        description="Enable optional local speech-to-text via faster-whisper.",
+    )
+    asr_model_size: str = Field(
+        default="small",
+        description="faster-whisper model size (tiny, base, small, medium, large-v3).",
+    )
+    asr_language: str = Field(
+        default="es",
+        description="BCP-47 language code for municipal voice transcription.",
+    )
+    asr_device: Literal["auto", "cuda", "cpu"] = Field(
+        default="auto",
+        description="Preferred compute device; 'auto' tries CUDA then falls back to CPU.",
+    )
+    asr_hotwords: str = Field(
+        default=(
+            "vado,empadronamiento,declaración responsable,IBI,plusvalía,"
+            "licencia de obra menor,ordenanza fiscal,terraza,sede electrónica"
+        ),
+        description="Comma-separated short list of municipal domain hotwords for context biasing.",
+    )
+
     @field_validator("llm_temperature", mode="before")
     @classmethod
     def _empty_temp_to_none(cls, value: object) -> object:

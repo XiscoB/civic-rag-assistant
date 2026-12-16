@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from civic_rag.asr import ASRProvider, DisabledASRProvider, create_asr_provider
 from civic_rag.config import Settings, get_settings
 from civic_rag.db import DocumentRepository, PostgresDocumentRepository, ensure_schema
 from civic_rag.embeddings import EmbeddingProvider, create_embedding_provider
@@ -26,6 +27,11 @@ class AppContainer:
     ingestion_service: IngestionService
     retriever: HybridRetriever
     rag_service: GroundedRAGService
+    asr_provider: ASRProvider = None  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.asr_provider is None:
+            self.asr_provider = DisabledASRProvider()
 
     def check_embedding_health(self) -> tuple[bool, str]:
         """Check whether the configured embedding provider is operational."""
@@ -100,6 +106,7 @@ def build_default_container(
         low_confidence_threshold=cfg.low_confidence_threshold,
         default_reranker_mode=cfg.reranker_mode,
     )
+    asr_provider = create_asr_provider(cfg)
     return AppContainer(
         settings=cfg,
         repository=repository,
@@ -108,4 +115,5 @@ def build_default_container(
         ingestion_service=ingestion_service,
         retriever=retriever,
         rag_service=rag_service,
+        asr_provider=asr_provider,
     )
