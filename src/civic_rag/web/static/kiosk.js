@@ -51,7 +51,7 @@ function updateSessionChrome() {
       : `Conversación activa · ${turnCount} consultas`;
 }
 
-async function detectVoiceSupport() {
+async function detectCapabilities() {
   try {
     const resp = await fetch("/api/health");
     if (!resp.ok) return;
@@ -59,8 +59,13 @@ async function detectVoiceSupport() {
     if (data.asr && data.asr.ok) {
       el.voiceWrap.hidden = false;
     }
+    if (data.kiosk_only) {
+      document.querySelectorAll('.mode-nav, a[href="/admin"]').forEach((node) => {
+        node.hidden = true;
+      });
+    }
   } catch {
-    // Keep voice controls cleanly hidden on kiosk if unavailable
+    // Keep optional controls cleanly hidden if unavailable
   }
 }
 
@@ -417,5 +422,5 @@ el.audioInput.addEventListener("change", () => {
 el.voiceSendBtn.addEventListener("click", sendCitizenVoice);
 
 initThemeToggle();
-detectVoiceSupport();
+detectCapabilities();
 updateSessionChrome();

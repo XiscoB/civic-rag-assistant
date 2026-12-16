@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+
+import uvicorn
 
 from civic_rag.config import get_settings
 from civic_rag.db import PostgresDocumentRepository, ensure_schema
@@ -89,6 +92,28 @@ def _cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_serve(args: argparse.Namespace) -> int:
+    if args.kiosk:
+        os.environ["KIOSK_ONLY"] = "true"
+        get_settings.cache_clear()
+        print(
+            f"Starting civic-rag-assistant in KIOSK-ONLY mode on http://{args.host}:{args.port}/ "
+            "(/admin, /docs, /api/ingest, and history review APIs disabled)."
+        )
+    else:
+        print(
+            f"Starting civic-rag-assistant on http://{args.host}:{args.port}/ "
+            "(Citizen Kiosk at / and Management Console at /admin)."
+        )
+    uvicorn.run(
+        "civic_rag.api.app:app",
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="civic-rag",
@@ -122,6 +147,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_search.add_argument("--json", action="store_true", help="Emit raw JSON output.")
     p_search.set_defaults(func=_cmd_search)
+
+    p_serve = sub.add_parser("serve", help="Run the FastAPI web server (supports --kiosk lock-down).")
+    p_serve.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
+    p_serve.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000).")
+    p_serve.add_argument("--reload", action="store_true", help="Enable auto-reload for local dev.")
+    p_serve.add_argument(
+        "--kiosk",
+        action="store_true",
+        help="Lock down server to public Citizen Kiosk mode (disables /admin, /docs, and management APIs).",
+    )
+    p_serve.set_defaults(func=_cmd_serve)
 
     return parser
 

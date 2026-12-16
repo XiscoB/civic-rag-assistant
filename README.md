@@ -1,6 +1,6 @@
 # civic-rag-assistant
 
-[![CI](https://github.com/XiscoB/civic-rag-assistant/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
+[![CI](https://github.com/XiscoB/civic-rag-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/XiscoB/civic-rag-assistant/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](pyproject.toml)
 
@@ -100,7 +100,7 @@ Open:
 - **Management & Audit Console (`Gestión y Auditoría`):** http://127.0.0.1:8000/admin
 - **OpenAPI / Swagger Docs:** http://127.0.0.1:8000/docs
 
-> **Using Neon Postgres or OpenAI-compatible Cloud APIs:** Copy `.env.example` to `.env` and configure `DATABASE_URL` (e.g., Neon Postgres URI) and/or `LLM_PROVIDER=openai_compatible` with `LLM_API_BASE_URL`, `LLM_API_MODEL`, and `LLM_API_KEY`. Credentials are read exclusively on the server.
+> **Using Neon Postgres, a LAN/on-premise GPU server, or OpenAI-compatible Cloud APIs:** Copy `.env.example` to `.env` and configure `DATABASE_URL` (e.g., Neon Postgres URI), `OLLAMA_BASE_URL` (e.g., `http://192.168.1.50:11434`), and/or `LLM_PROVIDER=openai_compatible` with `LLM_API_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` (works with `llama.cpp`, `vLLM`, `LM Studio`, or cloud APIs). Credentials are read exclusively on the server.
 
 ---
 
@@ -184,9 +184,25 @@ uv run python -m evals.run_eval
 ```bash
 uv run python -m scripts.generate_sample_pdfs       # Regenerate the 5 synthetic Spanish PDFs deterministically
 uv run python -m scripts.ingest_samples             # Initialize DB schema + idempotently ingest sample_docs/
+uv run python -m civic_rag.cli serve --kiosk        # Launch locked-down public Citizen Kiosk mode
 uv run python -m civic_rag.cli search "tarifa vado Zona A" --top-k 5
 uv run python -m civic_rag.cli search "tarifa 38 euros vado 2025" --include-historical
 ```
+
+---
+
+## Security, Privacy & Kiosk Lock-Down Mode
+
+Built with public-sector security hygiene from day one:
+
+- **Dedicated Public Kiosk Lock-Down (`--kiosk` / `KIOSK_ONLY=true`):**
+  ```bash
+  uv run python -m civic_rag.cli serve --kiosk --host 0.0.0.0 --port 8000
+  ```
+  In Kiosk-Only mode, the server disables `/admin`, `/docs`, `/redoc`, `/openapi.json`, `/api/ingest`, `/api/documents`, and all history/review endpoints (HTTP `404`), hides the `/admin` switcher in the UI, and enforces `only_active = true` server-side—exposing strictly `/` (`Atención Ciudadana`), `/api/query`, `/api/query/voice` (if enabled), and citizen escalation confirmation (`POST /api/history/{id}/escalate`).
+- **Server-Side-Only Credentials:** No API key inputs exist anywhere in HTML/JS; remote LLM/embedding keys are read exclusively from `.env`.
+- **Injection & XSS Defenses:** 100% parameterized `psycopg` SQL queries, strict DOM `textContent` rendering (zero `innerHTML`, enforced by automated tests), same-origin default CORS, and file size/extension guards (`25 MiB` PDF, `20 MiB` audio).
+- **Production Municipal Deployment Checklist:** Run the public kiosk instance with `--kiosk` behind TLS (Nginx/Caddy/Traefik), run a separate internal `/admin` instance behind municipal SSO/OIDC (e.g., Keycloak / Entra ID / Cl@ve), and apply a `query_logs` GDPR retention policy (e.g., 90-day purge of optional citizen contact fields).
 
 ---
 

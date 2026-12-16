@@ -108,6 +108,15 @@ class Settings(BaseSettings):
         description="Optional post-RRF reranker strategy.",
     )
 
+    # Deployment & Security mode
+    kiosk_only: bool = Field(
+        default=False,
+        description=(
+            "When true (or via `civic_rag.cli serve --kiosk`), disables /admin, /docs, "
+            "ingestion, and history/review endpoints and enforces only_active=true."
+        ),
+    )
+
     # Optional Voice / ASR (requires `uv sync --extra voice`)
     asr_enabled: bool = Field(
         default=False,

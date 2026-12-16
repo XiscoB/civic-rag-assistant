@@ -41,18 +41,12 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 STATIC_DIR = WEB_DIR / "static"
 
 
-def create_app(container: AppContainer | None = None) -> FastAPI:
+def create_app(
+    container: AppContainer | None = None,
+    *,
+    kiosk_only: bool | None = None,
+) -> FastAPI:
     """Create and configure the FastAPI application."""
-    application = FastAPI(
-        title="civic-rag-assistant",
-        version=__version__,
-        description=(
-            "Production municipal RAG assistant with PostgreSQL hybrid search "
-            "(pgvector + Spanish BM25 + RRF), regulatory validity control, strict citation "
-            "grounding, and mandatory human-in-the-loop abstention."
-        ),
-    )
-
     state_container: AppContainer | None = container
 
     def get_container() -> AppContainer:
@@ -60,6 +54,35 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         if state_container is None:
             state_container = build_default_container()
         return state_container
+
+    if kiosk_only is not None:
+        is_kiosk_only = kiosk_only
+    elif container is not None:
+        is_kiosk_only = container.settings.kiosk_only
+    else:
+        from civic_rag.config import get_settings
+
+        is_kiosk_only = get_settings().kiosk_only
+
+    application = FastAPI(
+        title="civic-rag-assistant",
+        version=__version__,
+        docs_url=None if is_kiosk_only else "/docs",
+        redoc_url=None if is_kiosk_only else "/redoc",
+        openapi_url=None if is_kiosk_only else "/openapi.json",
+        description=(
+            "Production municipal RAG assistant with PostgreSQL hybrid search "
+            "(pgvector + Spanish BM25 + RRF), regulatory validity control, strict citation "
+            "grounding, and mandatory human-in-the-loop abstention."
+        ),
+    )
+
+    def _require_admin_enabled() -> None:
+        if is_kiosk_only:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Not found.",
+            )
 
     @application.get("/api/health", response_model=HealthResponse, tags=["system"])
     def health() -> HealthResponse:
@@ -82,6 +105,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
 
         return HealthResponse(
             status=overall,
+            kiosk_only=is_kiosk_only,
             database_ok=db_ok,
             pgvector_ok=db_ok,
             embeddings=ProviderHealth(
@@ -113,6 +137,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
             Query(description="When true, return only currently active (vigente=true) revisions."),
         ] = False,
     ) -> list[DocumentRecord]:
+        _require_admin_enabled()
         deps = get_container()
         try:
             return deps.repository.list_documents(only_active=only_active)
@@ -134,6 +159,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         doc_family: Annotated[str, Form(min_length=1, max_length=120)],
         year: Annotated[int, Form(ge=1900, le=2100)],
     ) -> IngestionOutcome:
+        _require_admin_enabled()
         filename = (file.filename or "").strip()
         if not filename.lower().endswith(".pdf"):
             raise HTTPException(
@@ -181,8 +207,13 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
     @application.post("/api/query", response_model=QueryResponse, tags=["rag"])
     def query_rag(payload: QueryRequest) -> QueryResponse:
         deps = get_container()
+        effective_payload = (
+            payload.model_copy(update={"only_active": True, "channel": "citizen_kiosk"})
+            if is_kiosk_only
+            else payload
+        )
         try:
-            response = deps.rag_service.query(payload)
+            response = deps.rag_service.query(effective_payload)
         except (EmbeddingError, LLMError) as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -192,8 +223,8 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         try:
             query_id = deps.history_repository.log_query(
                 response,
-                channel=payload.channel,
-                only_active=payload.only_active,
+                channel=effective_payload.channel,
+                only_active=effective_payload.only_active,
             )
             response = response.model_copy(update={"query_id": query_id})
         except Exception:
@@ -262,13 +293,14 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
                 detail="No se pudo transcribir texto del audio proporcionado.",
             )
 
+        effective_only_active = True if is_kiosk_only else only_active
         try:
             rag_result = deps.rag_service.query(
                 QueryRequest(
                     question=transcription.text,
                     top_k=top_k,
                     mode=mode,
-                    only_active=only_active,
+                    only_active=effective_only_active,
                     rerank=rerank,
                     channel="voice",
                 )
@@ -283,7 +315,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
             query_id = deps.history_repository.log_query(
                 rag_result,
                 channel="voice",
-                only_active=only_active,
+                only_active=effective_only_active,
             )
             rag_result = rag_result.model_copy(update={"query_id": query_id})
         except Exception:
@@ -293,6 +325,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
 
     @application.get("/api/history/stats", response_model=HistoryStats, tags=["history"])
     def history_stats() -> HistoryStats:
+        _require_admin_enabled()
         deps = get_container()
         try:
             return deps.history_repository.get_stats()
@@ -310,6 +343,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> list[QueryLogSummary]:
+        _require_admin_enabled()
         deps = get_container()
         try:
             return deps.history_repository.list_queries(
@@ -327,6 +361,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
 
     @application.get("/api/history/{query_id}", response_model=QueryLogDetail, tags=["history"])
     def get_history_detail(query_id: int) -> QueryLogDetail:
+        _require_admin_enabled()
         deps = get_container()
         record = deps.history_repository.get_query(query_id)
         if record is None:
@@ -367,6 +402,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         query_id: int,
         payload: ReviewUpdateRequest,
     ) -> QueryLogDetail:
+        _require_admin_enabled()
         deps = get_container()
         updated = deps.history_repository.update_review(
             query_id,
@@ -395,6 +431,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
 
     @application.get("/admin", include_in_schema=False)
     def management_console_ui() -> FileResponse:
+        _require_admin_enabled()
         admin_path = WEB_DIR / "admin.html"
         if not admin_path.exists():
             raise HTTPException(

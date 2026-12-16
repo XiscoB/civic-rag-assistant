@@ -197,6 +197,7 @@ class HealthResponse(BaseModel):
     """Service health overview returned by GET /api/health."""
 
     status: Literal["ok", "degraded"]
+    kiosk_only: bool = False
     database_ok: bool
     pgvector_ok: bool
     embeddings: ProviderHealth

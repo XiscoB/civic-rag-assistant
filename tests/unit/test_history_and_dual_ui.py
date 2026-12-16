@@ -15,15 +15,17 @@ from civic_rag.embeddings import DeterministicHashEmbeddingProvider
 from civic_rag.generation import GroundedRAGService
 from civic_rag.ingestion import IngestionService
 from civic_rag.llm import DeterministicMockLLMProvider
+from civic_rag.models import DocumentMetadata
 from civic_rag.retrieval import HybridRetriever
 
 
-def _build_history_client() -> TestClient:
+def _build_history_client(*, kiosk_only: bool = False) -> TestClient:
     settings = Settings(
         embedding_provider="mock",
         embedding_dimensions=64,
         llm_provider="mock",
         min_evidence_vector_score=0.20,
+        kiosk_only=kiosk_only,
     )
     repo = FullInMemoryRepository()
     history_repo = InMemoryQueryHistoryRepository()
@@ -47,18 +49,17 @@ def _build_history_client() -> TestClient:
         asr_provider=DisabledASRProvider(),
         history_repository=history_repo,
     )
-    client = TestClient(create_app(container))
     pdf_2026 = Path("sample_docs/ordenanza_fiscal_vados_2026.pdf").read_bytes()
-    client.post(
-        "/api/ingest",
-        files={"file": ("ordenanza_fiscal_vados_2026.pdf", pdf_2026, "application/pdf")},
-        data={
-            "title": "Ordenanza Fiscal Reguladora de la Tasa de Vados (Ejercicio 2026)",
-            "doc_family": "ordenanza_fiscal_vados",
-            "year": "2026",
-        },
+    ingestion.ingest_pdf_bytes(
+        pdf_2026,
+        metadata=DocumentMetadata(
+            title="Ordenanza Fiscal Reguladora de la Tasa de Vados (Ejercicio 2026)",
+            doc_family="ordenanza_fiscal_vados",
+            year=2026,
+            source_filename="ordenanza_fiscal_vados_2026.pdf",
+        ),
     )
-    return client
+    return TestClient(create_app(container))
 
 
 def test_query_auto_logging_escalation_ticket_idempotency_and_staff_review() -> None:
@@ -150,3 +151,44 @@ def test_history_endpoints_return_404_for_missing_query_id() -> None:
         client.patch("/api/history/999/review", json={"review_status": "resolved"}).status_code
         == 404
     )
+
+
+def test_kiosk_only_mode_disables_admin_docs_and_management_apis() -> None:
+    client = _build_history_client(kiosk_only=True)
+
+    # Citizen Kiosk & health remain accessible
+    assert client.get("/").status_code == 200
+    health = client.get("/api/health").json()
+    assert health["kiosk_only"] is True
+
+    # Admin UI, OpenAPI docs, ingestion, corpus listing, and history audit APIs are locked down
+    assert client.get("/admin").status_code == 404
+    assert client.get("/docs").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
+    assert client.get("/api/documents").status_code == 404
+    assert client.get("/api/history").status_code == 404
+    assert client.get("/api/history/stats").status_code == 404
+
+    pdf_2026 = Path("sample_docs/ordenanza_fiscal_vados_2026.pdf").read_bytes()
+    ingest_blocked = client.post(
+        "/api/ingest",
+        files={"file": ("vados.pdf", pdf_2026, "application/pdf")},
+        data={"title": "Test", "doc_family": "test", "year": "2026"},
+    )
+    assert ingest_blocked.status_code == 404
+
+    # Citizen query + escalation ticket submission still work cleanly
+    q_resp = client.post(
+        "/api/query",
+        json={"question": "¿Hay subvención para aerotermia?", "only_active": False},
+    )
+    assert q_resp.status_code == 200
+    qid = q_resp.json()["query_id"]
+    assert qid == 1
+
+    esc_resp = client.post(f"/api/history/{qid}/escalate", json={"citizen_name": "Demo"})
+    assert esc_resp.status_code == 200
+    assert esc_resp.json()["ticket_code"].startswith("ESC-")
+
+    # Staff review endpoint remains blocked in kiosk-only mode
+    assert client.patch(f"/api/history/{qid}/review", json={"review_status": "resolved"}).status_code == 404
