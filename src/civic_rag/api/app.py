@@ -18,12 +18,19 @@ from civic_rag.llm import LLMError
 from civic_rag.models import (
     DocumentMetadata,
     DocumentRecord,
+    EscalationSubmitRequest,
     HealthResponse,
+    HistoryStats,
     IngestionOutcome,
     ProviderHealth,
+    QueryChannel,
+    QueryLogDetail,
+    QueryLogSummary,
     QueryRequest,
     QueryResponse,
     RetrievalMode,
+    ReviewStatus,
+    ReviewUpdateRequest,
     VoiceQueryResponse,
 )
 
@@ -175,12 +182,24 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
     def query_rag(payload: QueryRequest) -> QueryResponse:
         deps = get_container()
         try:
-            return deps.rag_service.query(payload)
+            response = deps.rag_service.query(payload)
         except (EmbeddingError, LLMError) as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"Model provider unavailable: {exc}",
             ) from exc
+
+        try:
+            query_id = deps.history_repository.log_query(
+                response,
+                channel=payload.channel,
+                only_active=payload.only_active,
+            )
+            response = response.model_copy(update={"query_id": query_id})
+        except Exception:
+            # Never discard a verified grounded response if audit logging fails transiently
+            pass
+        return response
 
     @application.post("/api/query/voice", response_model=VoiceQueryResponse, tags=["voice"])
     async def query_voice(
@@ -251,6 +270,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
                     mode=mode,
                     only_active=only_active,
                     rerank=rerank,
+                    channel="voice",
                 )
             )
         except (EmbeddingError, LLMError) as exc:
@@ -259,20 +279,129 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
                 detail=f"Model provider unavailable: {exc}",
             ) from exc
 
+        try:
+            query_id = deps.history_repository.log_query(
+                rag_result,
+                channel="voice",
+                only_active=only_active,
+            )
+            rag_result = rag_result.model_copy(update={"query_id": query_id})
+        except Exception:
+            pass
+
         return VoiceQueryResponse(transcription=transcription, rag=rag_result)
+
+    @application.get("/api/history/stats", response_model=HistoryStats, tags=["history"])
+    def history_stats() -> HistoryStats:
+        deps = get_container()
+        try:
+            return deps.history_repository.get_stats()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Failed to compute query history stats: {exc.__class__.__name__}",
+            ) from exc
+
+    @application.get("/api/history", response_model=list[QueryLogSummary], tags=["history"])
+    def list_history(
+        review_status: Annotated[ReviewStatus | None, Query()] = None,
+        abstained: Annotated[bool | None, Query()] = None,
+        channel: Annotated[QueryChannel | None, Query()] = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> list[QueryLogSummary]:
+        deps = get_container()
+        try:
+            return deps.history_repository.list_queries(
+                review_status=review_status,
+                abstained=abstained,
+                channel=channel,
+                limit=limit,
+                offset=offset,
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Failed to load query history: {exc.__class__.__name__}",
+            ) from exc
+
+    @application.get("/api/history/{query_id}", response_model=QueryLogDetail, tags=["history"])
+    def get_history_detail(query_id: int) -> QueryLogDetail:
+        deps = get_container()
+        record = deps.history_repository.get_query(query_id)
+        if record is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Query log #{query_id} not found.",
+            )
+        return record
+
+    @application.post(
+        "/api/history/{query_id}/escalate",
+        response_model=QueryLogDetail,
+        tags=["history"],
+    )
+    def escalate_history_query(
+        query_id: int,
+        payload: EscalationSubmitRequest,
+    ) -> QueryLogDetail:
+        deps = get_container()
+        updated = deps.history_repository.submit_escalation(
+            query_id,
+            citizen_name=payload.citizen_name,
+            citizen_contact=payload.citizen_contact,
+        )
+        if updated is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Query log #{query_id} not found.",
+            )
+        return updated
+
+    @application.patch(
+        "/api/history/{query_id}/review",
+        response_model=QueryLogDetail,
+        tags=["history"],
+    )
+    def review_history_query(
+        query_id: int,
+        payload: ReviewUpdateRequest,
+    ) -> QueryLogDetail:
+        deps = get_container()
+        updated = deps.history_repository.update_review(
+            query_id,
+            review_status=payload.review_status,
+            staff_notes=payload.staff_notes,
+        )
+        if updated is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Query log #{query_id} not found.",
+            )
+        return updated
 
     if STATIC_DIR.exists():
         application.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     @application.get("/", include_in_schema=False)
-    def inspector_ui() -> FileResponse:
-        index_path = WEB_DIR / "index.html"
-        if not index_path.exists():
+    def citizen_kiosk_ui() -> FileResponse:
+        kiosk_path = WEB_DIR / "kiosk.html"
+        if not kiosk_path.exists():
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Inspector UI assets not found.",
+                detail="Citizen Kiosk UI assets not found.",
             )
-        return FileResponse(index_path, media_type="text/html; charset=utf-8")
+        return FileResponse(kiosk_path, media_type="text/html; charset=utf-8")
+
+    @application.get("/admin", include_in_schema=False)
+    def management_console_ui() -> FileResponse:
+        admin_path = WEB_DIR / "admin.html"
+        if not admin_path.exists():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Management Console UI assets not found.",
+            )
+        return FileResponse(admin_path, media_type="text/html; charset=utf-8")
 
     return application
 

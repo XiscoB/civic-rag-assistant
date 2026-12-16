@@ -6,6 +6,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 RetrievalMode = Literal["hybrid", "vector", "bm25"]
+QueryChannel = Literal["citizen_kiosk", "technical_lab", "voice"]
+ReviewStatus = Literal["none", "pending", "in_review", "resolved"]
 
 
 class DocumentMetadata(BaseModel):
@@ -136,11 +138,13 @@ class QueryRequest(BaseModel):
     mode: RetrievalMode = "hybrid"
     only_active: bool = True
     rerank: bool | None = None
+    channel: QueryChannel = "citizen_kiosk"
 
 
 class QueryResponse(BaseModel):
     """Structured, grounded RAG response with full retrieval transparency."""
 
+    query_id: int | None = None
     question: str
     answer: str
     citations: list[Citation] = Field(default_factory=list)
@@ -192,3 +196,65 @@ class HealthResponse(BaseModel):
     asr: ProviderHealth | None = None
     documents_total: int = 0
     documents_active: int = 0
+
+
+class QueryLogSummary(BaseModel):
+    """Compact historical query row rendered in the Management & Audit table."""
+
+    id: int
+    created_at: datetime
+    channel: QueryChannel
+    question: str
+    grounded: bool
+    abstained: bool
+    confidence: float
+    retrieval_mode: RetrievalMode
+    reranked: bool = False
+    only_active: bool = True
+    latency_ms: float
+    suggested_department: str | None = None
+    ticket_code: str | None = None
+    review_status: ReviewStatus = "none"
+    citation_count: int = 0
+
+
+class QueryLogDetail(QueryLogSummary):
+    """Complete auditable snapshot of a logged municipal query."""
+
+    answer: str
+    abstention_reason: str | None = None
+    citations: list[Citation] = Field(default_factory=list)
+    retrieved_chunks: list[RetrievalResult] = Field(default_factory=list)
+    escalation_draft: EscalationDraft | None = None
+    citizen_name: str | None = None
+    citizen_contact: str | None = None
+    staff_notes: str | None = None
+    reviewed_at: datetime | None = None
+
+
+class HistoryStats(BaseModel):
+    """Operational KPI aggregates for the Management & Audit dashboard."""
+
+    total_queries: int = 0
+    grounded_count: int = 0
+    abstained_count: int = 0
+    grounded_rate: float = 0.0
+    abstention_rate: float = 0.0
+    pending_escalations: int = 0
+    in_review_escalations: int = 0
+    resolved_escalations: int = 0
+    avg_latency_ms: float = 0.0
+
+
+class EscalationSubmitRequest(BaseModel):
+    """Citizen confirmation payload to send an abstained/low-confidence query to staff."""
+
+    citizen_name: str | None = Field(default=None, max_length=120)
+    citizen_contact: str | None = Field(default=None, max_length=160)
+
+
+class ReviewUpdateRequest(BaseModel):
+    """Civil-servant review status transition and optional internal resolution notes."""
+
+    review_status: Literal["pending", "in_review", "resolved"]
+    staff_notes: str | None = Field(default=None, max_length=2000)

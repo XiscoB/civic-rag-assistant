@@ -8,7 +8,14 @@ import httpx
 
 from civic_rag.asr import ASRProvider, DisabledASRProvider, create_asr_provider
 from civic_rag.config import Settings, get_settings
-from civic_rag.db import DocumentRepository, PostgresDocumentRepository, ensure_schema
+from civic_rag.db import (
+    DocumentRepository,
+    InMemoryQueryHistoryRepository,
+    PostgresDocumentRepository,
+    PostgresQueryHistoryRepository,
+    QueryHistoryRepository,
+    ensure_schema,
+)
 from civic_rag.embeddings import EmbeddingProvider, create_embedding_provider
 from civic_rag.generation import GroundedRAGService
 from civic_rag.ingestion import IngestionService
@@ -28,10 +35,13 @@ class AppContainer:
     retriever: HybridRetriever
     rag_service: GroundedRAGService
     asr_provider: ASRProvider = None  # type: ignore[assignment]
+    history_repository: QueryHistoryRepository = None  # type: ignore[assignment]
 
     def __post_init__(self) -> None:
         if self.asr_provider is None:
             self.asr_provider = DisabledASRProvider()
+        if self.history_repository is None:
+            self.history_repository = InMemoryQueryHistoryRepository()
 
     def check_embedding_health(self) -> tuple[bool, str]:
         """Check whether the configured embedding provider is operational."""
@@ -107,6 +117,7 @@ def build_default_container(
         default_reranker_mode=cfg.reranker_mode,
     )
     asr_provider = create_asr_provider(cfg)
+    history_repository = PostgresQueryHistoryRepository(cfg.database_url)
     return AppContainer(
         settings=cfg,
         repository=repository,
@@ -116,4 +127,5 @@ def build_default_container(
         retriever=retriever,
         rag_service=rag_service,
         asr_provider=asr_provider,
+        history_repository=history_repository,
     )
