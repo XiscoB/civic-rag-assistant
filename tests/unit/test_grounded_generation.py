@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from civic_rag.generation import GroundedRAGService
 from civic_rag.llm import DeterministicMockLLMProvider
-from civic_rag.models import QueryRequest, RetrievalResult
+from civic_rag.models import ConversationTurn, QueryRequest, RetrievalResult
 
 
 class StubRetriever:
@@ -12,6 +12,7 @@ class StubRetriever:
 
     def __init__(self, chunks: list[RetrievalResult]) -> None:
         self._chunks = chunks
+        self.queries: list[str] = []
 
     def retrieve(
         self,
@@ -21,6 +22,7 @@ class StubRetriever:
         only_active: bool = True,
         mode: str = "hybrid",
     ) -> list[RetrievalResult]:
+        self.queries.append(query)
         k = top_k or 5
         return [c.model_copy(update={"retrieval_mode": mode}) for c in self._chunks[:k]]
 
@@ -169,3 +171,31 @@ def test_low_confidence_grounded_answer_attaches_escalation_draft() -> None:
     assert "Fuentes:" in resp.answer  # auto-appended citation traceability
     assert resp.escalation_draft is not None
     assert resp.escalation_draft.priority == "normal"
+
+
+def test_short_followup_question_enriches_retrieval_query_with_recent_history() -> None:
+    chunk = _sample_chunk(10)
+    retriever = StubRetriever([chunk])
+    llm = DeterministicMockLLMProvider(
+        fixed_payload={
+            "answer": "La tarifa en Zona A es de 45,00 euros/m lineal/año [Vados 2026, Art. 4, pág. 2].",
+            "cited_chunk_ids": [10],
+            "abstained": False,
+            "abstention_reason": None,
+            "confidence": 0.91,
+        }
+    )
+    service = GroundedRAGService(retriever=retriever, llm_provider=llm)  # type: ignore[arg-type]
+    resp = service.query(
+        QueryRequest(
+            question="entonces que vale un precio en la zona A?",
+            conversation_history=[
+                ConversationTurn(
+                    role="user",
+                    content="Quiero poner un vado permanente en Zona A",
+                )
+            ],
+        )
+    )
+    assert resp.grounded is True
+    assert "vado permanente" in retriever.queries[-1].lower()

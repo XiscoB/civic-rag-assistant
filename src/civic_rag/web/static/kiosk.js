@@ -1,6 +1,13 @@
-// Citizen Kiosk client — calm, zero-jargon municipal resident UI (strict textContent rendering)
+// Citizen Kiosk client — content-first multi-turn UX with IME-safe Enter submit and strict textContent rendering
+
+import { initThemeToggle } from "./theme.js";
 
 const el = {
+  shell: document.getElementById("kiosk-shell"),
+  hero: document.getElementById("kiosk-hero"),
+  sessionBar: document.getElementById("kiosk-session-bar"),
+  sessionMeta: document.getElementById("kiosk-session-meta"),
+  quickDetails: document.getElementById("kiosk-quick-details"),
   form: document.getElementById("kiosk-form"),
   input: document.getElementById("kiosk-question-input"),
   submitBtn: document.getElementById("kiosk-submit-btn"),
@@ -12,6 +19,9 @@ const el = {
   audioName: document.getElementById("kiosk-audio-name"),
   voiceSendBtn: document.getElementById("kiosk-voice-send-btn"),
 };
+
+let turnCount = 0;
+let conversationHistory = [];
 
 function createTextEl(tag, text, className = "") {
   const node = document.createElement(tag);
@@ -30,6 +40,17 @@ function hideStatus() {
   el.status.hidden = true;
 }
 
+function updateSessionChrome() {
+  const hasMessages = turnCount > 0;
+  el.shell.dataset.hasMessages = String(hasMessages);
+  el.hero.hidden = hasMessages;
+  el.sessionBar.hidden = !hasMessages;
+  el.sessionMeta.textContent =
+    turnCount === 1
+      ? "Conversación activa · 1 consulta"
+      : `Conversación activa · ${turnCount} consultas`;
+}
+
 async function detectVoiceSupport() {
   try {
     const resp = await fetch("/api/health");
@@ -43,9 +64,24 @@ async function detectVoiceSupport() {
   }
 }
 
-function stripInlineSourcesFooter(answer) {
-  // Keep citizen answer clean since verified official references are rendered as readable badges below
-  return answer.replace(/\n\nFuentes:\s*\[.*$/s, "").trim();
+function scrollToNewestTurn(userLi, assistantLi) {
+  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const behavior = prefersReduced ? "auto" : "smooth";
+  requestAnimationFrame(() => {
+    const turnTop = userLi.getBoundingClientRect().top + window.scrollY;
+    const turnBottom = assistantLi.getBoundingClientRect().bottom + window.scrollY;
+    const composerHeight = document.querySelector(".kiosk-composer-dock")?.offsetHeight || 130;
+    const headerHeight = document.querySelector(".site-header")?.offsetHeight || 76;
+    const usableHeight = window.innerHeight - headerHeight - composerHeight - 24;
+
+    if (turnBottom - turnTop > usableHeight) {
+      // Long answer: anchor the user's new question right below the sticky header
+      window.scrollTo({ top: Math.max(0, turnTop - headerHeight - 16), behavior });
+    } else {
+      // Fits comfortably: scroll to bottom so the entire newest turn sits cleanly above the composer
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
+    }
+  });
 }
 
 function buildEscalationWidget(data) {
@@ -159,8 +195,13 @@ function buildEscalationWidget(data) {
   return box;
 }
 
-function appendTurn(questionText, data, transcriptMeta = null) {
-  el.clearBtn.hidden = false;
+function stripInlineSourcesFooter(answer) {
+  return answer.replace(/\n\nFuentes:\s*\[.*$/s, "").trim();
+}
+
+function appendUserBubble(questionText, transcriptMeta = null) {
+  turnCount += 1;
+  updateSessionChrome();
 
   const userLi = document.createElement("li");
   userLi.className = "chat-turn chat-turn-user";
@@ -172,24 +213,45 @@ function appendTurn(questionText, data, transcriptMeta = null) {
   userBubble.appendChild(createTextEl("p", questionText));
   userLi.appendChild(userBubble);
   el.thread.appendChild(userLi);
+  return userLi;
+}
 
-  const botLi = document.createElement("li");
-  botLi.className = "chat-turn chat-turn-assistant";
+function appendPendingAssistantBubble(userLi) {
+  const li = document.createElement("li");
+  li.className = "chat-turn chat-turn-assistant";
+  const card = document.createElement("article");
+  card.className = "card chat-bubble-assistant chat-bubble-loading";
+  const row = document.createElement("div");
+  row.className = "loading-row";
+  const spinner = document.createElement("span");
+  spinner.className = "spinner";
+  spinner.setAttribute("aria-hidden", "true");
+  row.append(spinner, createTextEl("span", "Consultando la normativa municipal vigente…", "muted small"));
+  card.appendChild(row);
+  li.appendChild(card);
+  el.thread.appendChild(li);
+  scrollToNewestTurn(userLi, li);
+  return li;
+}
+
+function populateAssistantBubble(userLi, li, data) {
+  while (li.firstChild) {
+    li.removeChild(li.firstChild);
+  }
+
   const card = document.createElement("article");
   card.className = "card chat-bubble-assistant";
 
   const header = document.createElement("div");
   header.className = "kiosk-answer-header";
   if (data.grounded && !data.abstained) {
-    header.appendChild(
-      createTextEl("span", "✓ Información oficial vigente", "status-badge")
-    );
-    header.firstChild.dataset.state = "grounded";
+    const badge = createTextEl("span", "✓ Información oficial vigente", "status-badge");
+    badge.dataset.state = "grounded";
+    header.appendChild(badge);
   } else {
-    header.appendChild(
-      createTextEl("span", "Requiere atención de un funcionario", "status-badge")
-    );
-    header.firstChild.dataset.state = "abstained";
+    const badge = createTextEl("span", "Requiere atención de un funcionario", "status-badge");
+    badge.dataset.state = "abstained";
+    header.appendChild(badge);
   }
   card.appendChild(header);
 
@@ -219,9 +281,8 @@ function appendTurn(questionText, data, transcriptMeta = null) {
     card.appendChild(buildEscalationWidget(data));
   }
 
-  botLi.appendChild(card);
-  el.thread.appendChild(botLi);
-  botLi.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  li.appendChild(card);
+  scrollToNewestTurn(userLi, li);
 }
 
 async function sendCitizenQuestion(questionText) {
@@ -232,8 +293,14 @@ async function sendCitizenQuestion(questionText) {
     return;
   }
 
+  if (el.quickDetails) el.quickDetails.open = false;
+  hideStatus();
+  el.input.value = "";
   el.submitBtn.disabled = true;
-  showStatus("Consultando la normativa municipal vigente…", "info");
+
+  const historySnapshot = conversationHistory.slice(-4);
+  const userLi = appendUserBubble(cleaned);
+  const pendingLi = appendPendingAssistantBubble(userLi);
 
   try {
     const resp = await fetch("/api/query", {
@@ -246,19 +313,25 @@ async function sendCitizenQuestion(questionText) {
         only_active: true,
         rerank: true,
         channel: "citizen_kiosk",
+        conversation_history: historySnapshot,
       }),
     });
     const data = await resp.json();
     if (!resp.ok) {
       throw new Error(data.detail || `Error HTTP ${resp.status}`);
     }
-    hideStatus();
-    el.input.value = "";
-    appendTurn(cleaned, data);
+    conversationHistory.push(
+      { role: "user", content: cleaned },
+      { role: "assistant", content: stripInlineSourcesFooter(data.answer || "").slice(0, 600) }
+    );
+    conversationHistory = conversationHistory.slice(-6);
+    populateAssistantBubble(userLi, pendingLi, data);
   } catch (err) {
+    pendingLi.remove();
     showStatus(`El asistente no está disponible en este momento: ${err.message}`, "error");
   } finally {
     el.submitBtn.disabled = false;
+    el.input.focus({ preventScroll: true });
   }
 }
 
@@ -266,6 +339,7 @@ async function sendCitizenVoice() {
   const file = el.audioInput.files?.[0];
   if (!file) return;
 
+  hideStatus();
   el.voiceSendBtn.disabled = true;
   el.submitBtn.disabled = true;
   showStatus("Transcribiendo tu consulta de voz y revisando la normativa vigente…", "info");
@@ -287,7 +361,9 @@ async function sendCitizenVoice() {
     el.audioInput.value = "";
     el.audioName.textContent = "";
     el.voiceSendBtn.hidden = true;
-    appendTurn(data.transcription.text, data.rag, data.transcription);
+    const userLi = appendUserBubble(data.transcription.text, data.transcription);
+    const botLi = appendPendingAssistantBubble(userLi);
+    populateAssistantBubble(userLi, botLi, data.rag);
   } catch (err) {
     showStatus(`No se pudo procesar el audio: ${err.message}`, "error");
   } finally {
@@ -301,10 +377,14 @@ el.form.addEventListener("submit", (event) => {
   sendCitizenQuestion(el.input.value);
 });
 
+// IME-safe Enter-to-submit (Shift+Enter adds newline; blocks premature IME composition confirm)
 el.input.addEventListener("keydown", (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+  if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
-    sendCitizenQuestion(el.input.value);
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
+    el.form.requestSubmit();
   }
 });
 
@@ -321,7 +401,9 @@ el.clearBtn.addEventListener("click", () => {
   while (el.thread.firstChild) {
     el.thread.removeChild(el.thread.firstChild);
   }
-  el.clearBtn.hidden = true;
+  turnCount = 0;
+  conversationHistory = [];
+  updateSessionChrome();
   hideStatus();
   el.input.focus();
 });
@@ -334,4 +416,6 @@ el.audioInput.addEventListener("change", () => {
 
 el.voiceSendBtn.addEventListener("click", sendCitizenVoice);
 
+initThemeToggle();
 detectVoiceSupport();
+updateSessionChrome();

@@ -1,6 +1,8 @@
 // Management & Audit Console client — History/KPIs, Escalation Review, Technical Lab, and Corpus
 // Strict XSS-safe DOM rendering (textContent only)
 
+import { initThemeToggle } from "./theme.js";
+
 const PRESET_QUERIES = {
   "vado-multidoc":
     "Quiero poner un vado permanente en Zona A: ¿qué documentos necesito presentar y cuánto cuesta el metro lineal al año?",
@@ -150,6 +152,14 @@ function formatDate(iso) {
   } catch {
     return String(iso || "");
   }
+}
+
+function formatLatency(ms) {
+  const value = Number(ms || 0);
+  if (value >= 1000) {
+    return `${(value / 1000).toFixed(2)} s`;
+  }
+  return `${Math.round(value)} ms`;
 }
 
 // Accessible Tablist management
@@ -310,7 +320,7 @@ async function loadHistoryAndStats() {
     el.kpiGrounded.textContent = `${Math.round((stats.grounded_rate || 0) * 100)}%`;
     el.kpiAbstained.textContent = `${Math.round((stats.abstention_rate || 0) * 100)}%`;
     el.kpiPending.textContent = String(stats.pending_escalations);
-    el.kpiLatency.textContent = `${Math.round(stats.avg_latency_ms || 0)} ms`;
+    el.kpiLatency.textContent = formatLatency(stats.avg_latency_ms || 0);
 
     el.historySummary.textContent = `${rows.length} consulta(s) mostradas · filtro: ${state.activeFilter}`;
     clearElement(el.historyTbody);
@@ -322,7 +332,7 @@ async function loadHistoryAndStats() {
         "Todavía no hay consultas registradas con este filtro. Realiza una consulta en Atención Ciudadana o en el Inspector Técnico.",
         "muted"
       );
-      td.colSpan = 4;
+      td.colSpan = 5;
       tr.appendChild(td);
       el.historyTbody.appendChild(tr);
       return;
@@ -331,38 +341,65 @@ async function loadHistoryAndStats() {
     for (const item of rows) {
       const tr = document.createElement("tr");
       tr.className = "history-row";
+      tr.dataset.queryId = String(item.id);
       if (item.id === state.selectedQueryId) {
         tr.dataset.selected = "true";
       }
+      tr.addEventListener("click", (event) => {
+        if (event.target.closest("button")) return;
+        loadAuditDetail(item.id);
+      });
 
       const tdId = document.createElement("td");
-      const btn = createTextEl("button", item.ticket_code || `#${item.id}`, "row-select-btn");
+      tdId.className = "cell-id";
+      const btn = createTextEl(
+        "button",
+        item.ticket_code || `#${item.id}`,
+        item.ticket_code ? "row-select-btn row-ticket-btn" : "row-select-btn"
+      );
       btn.type = "button";
       btn.addEventListener("click", () => loadAuditDetail(item.id));
       tdId.appendChild(btn);
       tdId.appendChild(
-        createTextEl("span", `${formatDate(item.created_at)} · ${CHANNEL_LABELS[item.channel] || item.channel}`, "doc-sub")
+        createTextEl("span", formatDate(item.created_at), "doc-sub")
+      );
+      tdId.appendChild(
+        createTextEl("span", CHANNEL_LABELS[item.channel] || item.channel, "channel-tag")
       );
       tr.appendChild(tdId);
 
       const tdQ = document.createElement("td");
-      const qPreview = item.question.length > 90 ? `${item.question.slice(0, 90)}…` : item.question;
-      tdQ.appendChild(createTextEl("span", qPreview, "doc-title"));
+      tdQ.className = "cell-question";
+      tdQ.appendChild(createTextEl("span", item.question, "history-question-text"));
       if (item.suggested_department) {
-        tdQ.appendChild(createTextEl("span", item.suggested_department, "doc-sub"));
+        tdQ.appendChild(createTextEl("span", item.suggested_department, "doc-sub history-dept"));
       }
       tr.appendChild(tdQ);
 
       const tdRag = document.createElement("td");
-      const ragPill = createTextEl(
-        "span",
-        item.abstained ? "Abstained" : "Grounded",
-        `validity-pill ${item.abstained ? "superseded" : "active"}`
+      tdRag.className = "cell-rag";
+      tdRag.appendChild(
+        createTextEl(
+          "span",
+          item.abstained ? "Abstained" : "Grounded",
+          `validity-pill ${item.abstained ? "superseded" : "active"}`
+        )
       );
-      tdRag.appendChild(ragPill);
+      tdRag.appendChild(
+        createTextEl("span", `${Math.round((item.confidence || 0) * 100)}% conf.`, "doc-sub cell-sub-metric")
+      );
       tr.appendChild(tdRag);
 
+      const tdLat = document.createElement("td");
+      tdLat.className = "num-col cell-latency";
+      tdLat.appendChild(createTextEl("span", formatLatency(item.latency_ms), "latency-value"));
+      tdLat.appendChild(
+        createTextEl("span", item.reranked ? `${item.retrieval_mode}+rr` : item.retrieval_mode, "doc-sub cell-sub-metric")
+      );
+      tr.appendChild(tdLat);
+
       const tdRev = document.createElement("td");
+      tdRev.className = "cell-review";
       const revClass =
         item.review_status === "resolved"
           ? "active"
@@ -463,9 +500,7 @@ async function loadAuditDetail(queryId) {
 
     // Highlight selected row in table
     el.historyTbody.querySelectorAll("tr.history-row").forEach((row) => {
-      const btn = row.querySelector("button.row-select-btn");
-      const matches = btn && (btn.textContent === `#${queryId}` || btn.textContent === detail.ticket_code);
-      row.dataset.selected = matches ? "true" : "false";
+      row.dataset.selected = row.dataset.queryId === String(queryId) ? "true" : "false";
     });
   } catch (err) {
     el.auditEmpty.hidden = false;
@@ -523,7 +558,18 @@ el.refreshHistoryBtn.addEventListener("click", loadHistoryAndStats);
 
 // Technical Inspector Tab
 function showLabStatus(message, kind = "info") {
-  el.statusBanner.textContent = message;
+  clearElement(el.statusBanner);
+  if (kind === "loading") {
+    const row = document.createElement("span");
+    row.className = "loading-row";
+    const spinner = document.createElement("span");
+    spinner.className = "spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    row.append(spinner, createTextEl("span", message));
+    el.statusBanner.appendChild(row);
+  } else {
+    el.statusBanner.textContent = message;
+  }
   el.statusBanner.dataset.kind = kind;
   el.statusBanner.hidden = false;
 }
@@ -610,7 +656,7 @@ async function runLabQuery() {
     return;
   }
   el.submitQueryBtn.disabled = true;
-  showLabStatus("Ejecutando recuperación híbrida y generación verificada…", "info");
+  showLabStatus("Ejecutando recuperación híbrida y generación verificada…", "loading");
   try {
     const resp = await fetch("/api/query", {
       method: "POST",
@@ -665,7 +711,7 @@ el.voiceForm.addEventListener("submit", async (event) => {
     return;
   }
   el.submitVoiceBtn.disabled = true;
-  showLabStatus("Transcribiendo audio localmente y ejecutando pipeline RAG…", "info");
+  showLabStatus("Transcribiendo audio localmente y ejecutando pipeline RAG…", "loading");
   try {
     const formData = new FormData();
     formData.append("audio", file);
@@ -785,6 +831,7 @@ el.refreshDocsBtn.addEventListener("click", () => {
 });
 
 // Initial load
+initThemeToggle();
 fetchHealth();
 loadHistoryAndStats();
 fetchDocuments();

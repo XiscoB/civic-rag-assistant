@@ -4,13 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")??"light dark";}catch{}</script>
   <title>Atención Ciudadana | Ayuntamiento de Ejemplo</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body class="page-kiosk">
   <a href="#main-content" class="skip-link visually-hidden">Saltar al contenido principal</a>
 
-  <header class="site-header">
+  <header class="site-header is-sticky">
     <div class="container header-inner">
       <div class="brand-block">
         <div class="brand-mark" aria-hidden="true">
@@ -26,15 +27,54 @@
         </div>
       </div>
 
-      <nav class="mode-nav" aria-label="Modo de aplicación">
-        <a href="/" class="mode-link" aria-current="page">Atención Ciudadana</a>
-        <a href="/admin" class="mode-link">Gestión y Auditoría</a>
-      </nav>
+      <div class="header-controls">
+        <nav class="mode-nav" aria-label="Modo de aplicación">
+          <a href="/" class="mode-link" aria-current="page">Atención Ciudadana</a>
+          <a href="/admin" class="mode-link">Gestión y Auditoría</a>
+        </nav>
+        <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Cambiar tema de color" aria-pressed="false">
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+          </svg>
+          <span data-theme-label>Tema</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="container kiosk-shell">
-    <section class="kiosk-hero card" aria-labelledby="kiosk-welcome-heading">
+  <main class="container kiosk-shell" id="kiosk-shell" data-has-messages="false">
+    <!-- Compact active-session bar (shown once conversation starts to maximize reading space) -->
+    <div class="kiosk-session-bar" id="kiosk-session-bar" hidden>
+      <span class="kiosk-session-meta" id="kiosk-session-meta">Conversación activa</span>
+      <div class="kiosk-session-actions">
+        <details class="kiosk-quick-popover" id="kiosk-quick-details">
+          <summary class="btn btn-ghost btn-compact">Más preguntas frecuentes</summary>
+          <div class="kiosk-quick-list">
+            <button type="button" class="quick-link-btn kiosk-preset" data-question="Quiero poner un vado permanente en Zona A: ¿qué documentos necesito presentar y cuánto cuesta el metro lineal al año?">
+              Requisitos y coste de un vado permanente
+            </button>
+            <button type="button" class="quick-link-btn kiosk-preset" data-question="¿En qué horario se pueden hacer obras menores un sábado no festivo y se permite usar martillo neumático?">
+              Horarios de obras menores en sábado
+            </button>
+            <button type="button" class="quick-link-btn kiosk-preset" data-question="¿Cuánto cuesta el volante de empadronamiento y cuánto tarda en expedirse por Sede Electrónica?">
+              Volante de empadronamiento: coste y plazo
+            </button>
+            <button type="button" class="quick-link-btn kiosk-preset" data-question="¿Hay alguna subvención municipal en 2026 para instalar aerotermia o placas solares en viviendas?">
+              Subvenciones municipales para aerotermia
+            </button>
+          </div>
+        </details>
+        <button type="button" class="btn btn-secondary btn-compact" id="clear-thread-btn">
+          Nueva conversación
+        </button>
+      </div>
+    </div>
+
+    <!-- Welcome hero (prominent on initial visit; collapses cleanly once user starts chatting) -->
+    <section class="kiosk-hero card" id="kiosk-hero" aria-labelledby="kiosk-welcome-heading">
       <div class="kiosk-hero-top">
         <div>
           <h2 id="kiosk-welcome-heading">¿En qué trámite municipal puedo ayudarte hoy?</h2>
@@ -42,9 +82,6 @@
             Consulto exclusivamente las ordenanzas y fichas de trámites vigentes del Ayuntamiento de Ejemplo. Si tu consulta no figura en la normativa publicada, te ayudo a derivarla al departamento correspondiente.
           </p>
         </div>
-        <button type="button" class="btn btn-ghost" id="clear-thread-btn" hidden>
-          Nueva consulta
-        </button>
       </div>
 
       <div class="kiosk-suggestions" id="kiosk-suggestions">
@@ -70,45 +107,51 @@
       </div>
     </section>
 
-    <section class="kiosk-thread-section" aria-label="Conversación de atención ciudadana">
+    <section class="kiosk-thread-section" aria-label="Conversación de atención ciudadana" aria-live="polite">
       <ol id="chat-thread" class="chat-thread"></ol>
       <div id="kiosk-status" class="status-banner" role="status" aria-live="polite" hidden></div>
     </section>
 
-    <section class="card kiosk-composer-card" aria-label="Enviar consulta">
-      <form id="kiosk-form" class="kiosk-form" novalidate>
-        <div class="field-group">
-          <label for="kiosk-question-input">Escribe tu pregunta sobre trámites, tasas, horarios u ordenanzas</label>
-          <textarea
-            id="kiosk-question-input"
-            name="question"
-            rows="2"
-            required
-            minlength="2"
-            placeholder="Ej.: ¿Qué horario tienen las terrazas de verano los viernes y sábados?"
-          ></textarea>
-        </div>
-
-        <div class="kiosk-composer-footer">
-          <div class="kiosk-voice-inline" id="kiosk-voice-wrap" hidden>
-            <label for="kiosk-audio-input" class="btn btn-secondary btn-compact">
-              Adjuntar audio (.wav/.mp3/.ogg)
+    <!-- Sticky bottom composer so multi-turn conversations stay effortless -->
+    <div class="kiosk-composer-dock">
+      <section class="card kiosk-composer-card" aria-label="Enviar consulta">
+        <form id="kiosk-form" class="kiosk-form" novalidate>
+          <div class="kiosk-input-row">
+            <label for="kiosk-question-input" class="visually-hidden">
+              Escribe tu pregunta sobre trámites, tasas, horarios u ordenanzas
             </label>
-            <input type="file" id="kiosk-audio-input" class="visually-hidden" accept=".wav,.ogg,.mp3,.webm,.m4a">
-            <span id="kiosk-audio-name" class="muted small"></span>
-            <button type="button" class="btn btn-secondary btn-compact" id="kiosk-voice-send-btn" hidden>
-              Enviar audio
+            <textarea
+              id="kiosk-question-input"
+              name="question"
+              class="kiosk-textarea"
+              rows="1"
+              required
+              minlength="2"
+              placeholder="Escribe tu consulta sobre trámites, tasas, horarios u ordenanzas… (Enter para enviar)"
+            ></textarea>
+            <button type="submit" class="btn btn-primary kiosk-send-btn" id="kiosk-submit-btn">
+              Consultar
             </button>
           </div>
-          <p class="muted small" id="kiosk-disclaimer">
-            Información orientativa basada en normativa vigente · Sin registro obligatorio
-          </p>
-          <button type="submit" class="btn btn-primary" id="kiosk-submit-btn">
-            Consultar
-          </button>
-        </div>
-      </form>
-    </section>
+
+          <div class="kiosk-composer-footer">
+            <div class="kiosk-voice-inline" id="kiosk-voice-wrap" hidden>
+              <label for="kiosk-audio-input" class="btn btn-secondary btn-compact">
+                Adjuntar audio (.wav/.mp3/.ogg)
+              </label>
+              <input type="file" id="kiosk-audio-input" class="visually-hidden" accept=".wav,.ogg,.mp3,.webm,.m4a">
+              <span id="kiosk-audio-name" class="muted small"></span>
+              <button type="button" class="btn btn-secondary btn-compact" id="kiosk-voice-send-btn" hidden>
+                Enviar audio
+              </button>
+            </div>
+            <p class="muted small" id="kiosk-disclaimer">
+              Información basada en normativa vigente · Enter envía, Shift+Enter añade salto de línea
+            </p>
+          </div>
+        </form>
+      </section>
+    </div>
   </main>
 
   <footer class="site-footer">

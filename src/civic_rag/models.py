@@ -130,6 +130,13 @@ class EscalationDraft(BaseModel):
     priority: Literal["normal", "high"] = "normal"
 
 
+class ConversationTurn(BaseModel):
+    """Single recent message in a multi-turn citizen conversation."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=1500)
+
+
 class QueryRequest(BaseModel):
     """HTTP payload for grounded municipal RAG queries."""
 
@@ -139,6 +146,7 @@ class QueryRequest(BaseModel):
     only_active: bool = True
     rerank: bool | None = None
     channel: QueryChannel = "citizen_kiosk"
+    conversation_history: list[ConversationTurn] = Field(default_factory=list, max_length=6)
 
 
 class QueryResponse(BaseModel):

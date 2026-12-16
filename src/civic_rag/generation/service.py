@@ -9,7 +9,7 @@ from civic_rag.generation.citations import validate_and_resolve_citations
 from civic_rag.generation.escalation import build_escalation_draft
 from civic_rag.generation.prompts import build_grounded_prompts
 from civic_rag.llm.base import LLMParseError, LLMProvider
-from civic_rag.models import QueryRequest, QueryResponse, RetrievalResult
+from civic_rag.models import ConversationTurn, QueryRequest, QueryResponse, RetrievalResult
 from civic_rag.retrieval.hybrid import HybridRetriever
 from civic_rag.retrieval.reranker import heuristic_rerank, llm_rerank
 
@@ -47,9 +47,13 @@ class GroundedRAGService:
 
         rerank_mode = self._resolve_rerank_mode(request.rerank)
         fetch_k = max(request.top_k * 2, 8) if rerank_mode != "none" else request.top_k
+        retrieval_query = self._build_retrieval_query(
+            request.question,
+            request.conversation_history,
+        )
 
         retrieved = self._retriever.retrieve(
-            request.question,
+            retrieval_query,
             top_k=fetch_k,
             only_active=request.only_active,
             mode=request.mode,
@@ -57,11 +61,11 @@ class GroundedRAGService:
 
         reranked = False
         if rerank_mode == "heuristic" and retrieved:
-            retrieved = heuristic_rerank(request.question, retrieved, top_k=request.top_k)
+            retrieved = heuristic_rerank(retrieval_query, retrieved, top_k=request.top_k)
             reranked = True
         elif rerank_mode == "llm" and retrieved:
             retrieved = llm_rerank(
-                request.question,
+                retrieval_query,
                 retrieved,
                 llm_provider=self._llm,
                 top_k=request.top_k,
@@ -83,7 +87,11 @@ class GroundedRAGService:
             )
 
         # Grounded structured JSON generation
-        system_prompt, user_prompt = build_grounded_prompts(request.question, retrieved)
+        system_prompt, user_prompt = build_grounded_prompts(
+            request.question,
+            retrieved,
+            conversation_history=request.conversation_history,
+        )
         try:
             raw_payload = self._llm.generate_json(system_prompt, user_prompt)
         except LLMParseError as exc:
@@ -246,6 +254,49 @@ class GroundedRAGService:
             reranked=reranked,
             latency_ms=latency_ms,
         )
+
+    @staticmethod
+    def _build_retrieval_query(
+        question: str,
+        history: list[ConversationTurn],
+    ) -> str:
+        """Enrich short or anaphoric follow-up questions with recent user topic context."""
+        cleaned = question.strip()
+        if not history:
+            return cleaned
+
+        lowered = cleaned.lower()
+        follow_up_cues = (
+            "entonces",
+            "y en ",
+            "y si ",
+            "y para ",
+            "y los ",
+            "y las ",
+            "y el ",
+            "y la ",
+            "también",
+            "tambien",
+            "eso",
+            "esa ",
+            "ese ",
+            "cuánto vale",
+            "cuanto vale",
+            "que vale",
+            "qué vale",
+            "cuánto cuesta",
+            "cuanto cuesta",
+        )
+        is_short_followup = len(cleaned) <= 75 and (
+            any(cue in lowered for cue in follow_up_cues) or len(cleaned.split()) <= 8
+        )
+        if not is_short_followup:
+            return cleaned
+
+        recent_user_turns = [t.content.strip() for t in history if t.role == "user"][-2:]
+        if not recent_user_turns:
+            return cleaned
+        return f"{cleaned} ({' | '.join(recent_user_turns)})"
 
     @staticmethod
     def _coerce_confidence(raw: object) -> float:

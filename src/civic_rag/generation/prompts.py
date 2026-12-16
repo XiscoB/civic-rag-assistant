@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from civic_rag.models import RetrievalResult
+from civic_rag.models import ConversationTurn, RetrievalResult
 
 GROUNDED_SYSTEM_PROMPT = """\
 Eres el asistente documental oficial del Ayuntamiento de Ejemplo.
@@ -30,6 +30,8 @@ REGLAS ESTRICTAS:
 def build_grounded_prompts(
     question: str,
     chunks: Sequence[RetrievalResult],
+    *,
+    conversation_history: Sequence[ConversationTurn] = (),
 ) -> tuple[str, str]:
     """Build `(system_prompt, user_prompt)` enumerating retrieved chunks with exact IDs."""
     chunk_blocks = [
@@ -40,7 +42,22 @@ def build_grounded_prompts(
         for chunk in chunks
     ]
     context_text = "\n\n".join(chunk_blocks)
+
+    history_section = ""
+    if conversation_history:
+        recent = list(conversation_history)[-4:]
+        turns_text = "\n".join(
+            f"- {'Ciudadano' if t.role == 'user' else 'Asistente'}: {t.content[:280]}"
+            for t in recent
+        )
+        history_section = (
+            "HISTORIAL RECIENTE (solo para resolver referencias como 'eso', 'zona B', 'entonces'; "
+            "NO es fuente normativa ni autoriza datos fuera de los fragmentos):\n"
+            f"{turns_text}\n\n"
+        )
+
     user_prompt = (
+        f"{history_section}"
         f"PREGUNTA DEL CIUDADANO: {question.strip()}\n\n"
         f"FRAGMENTOS NORMATIVOS RECUPERADOS (única fuente autorizada):\n"
         f"{context_text}\n\n"
