@@ -127,21 +127,33 @@ def test_voice_endpoint_validates_format_empty_bytes_and_silent_transcript() -> 
 def test_inspector_ui_routes_serve_html_css_js_with_zero_api_key_inputs() -> None:
     client = _build_client()
 
-    html_resp = client.get("/")
-    assert html_resp.status_code == 200
-    assert "text/html" in html_resp.headers["content-type"]
-    html = html_resp.text
-    assert "Inspector Técnico RAG Municipal" in html
-    assert "data-preset=\"vado-multidoc\"" in html
-    assert "data-preset=\"trampa-abstencion\"" in html
-    assert "api_key" not in html.lower()
-    assert "api key" not in html.lower()
+    kiosk_resp = client.get("/")
+    assert kiosk_resp.status_code == 200
+    assert "text/html" in kiosk_resp.headers["content-type"]
+    kiosk_html = kiosk_resp.text
+    assert "Asistente de Atención Ciudadana" in kiosk_html
+    assert 'href="/admin"' in kiosk_html
+    assert "api_key" not in kiosk_html.lower()
+    assert "api key" not in kiosk_html.lower()
+
+    admin_resp = client.get("/admin")
+    assert admin_resp.status_code == 200
+    assert "text/html" in admin_resp.headers["content-type"]
+    admin_html = admin_resp.text
+    assert "Gestión, Auditoría e Inspector Técnico RAG" in admin_html
+    assert 'data-preset="vado-multidoc"' in admin_html
+    assert 'data-preset="trampa-abstencion"' in admin_html
+    assert "api_key" not in admin_html.lower()
 
     css_resp = client.get("/static/styles.css")
     assert css_resp.status_code == 200
     assert "color-scheme: light dark" in css_resp.text
 
-    js_resp = client.get("/static/app.js")
-    assert js_resp.status_code == 200
-    assert "PRESET_QUERIES" in js_resp.text
-    assert "innerHTML" not in js_resp.text
+    kiosk_js = client.get("/static/kiosk.js")
+    assert kiosk_js.status_code == 200
+    assert "innerHTML" not in kiosk_js.text
+
+    admin_js = client.get("/static/admin.js")
+    assert admin_js.status_code == 200
+    assert "PRESET_QUERIES" in admin_js.text
+    assert "innerHTML" not in admin_js.text

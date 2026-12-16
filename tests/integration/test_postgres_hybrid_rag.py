@@ -14,9 +14,14 @@ import psycopg
 import pytest
 
 from civic_rag.config import get_settings
-from civic_rag.db import PostgresDocumentRepository, ensure_schema
+from civic_rag.db import (
+    PostgresDocumentRepository,
+    PostgresQueryHistoryRepository,
+    ensure_schema,
+)
 from civic_rag.embeddings import DeterministicHashEmbeddingProvider
 from civic_rag.ingestion import IngestionService
+from civic_rag.models import EscalationDraft, QueryResponse
 from civic_rag.retrieval import HybridRetriever
 
 
@@ -118,6 +123,56 @@ def test_postgres_ingestion_idempotency_validity_and_hybrid_search() -> None:
             top_k=5,
         )
         assert any(r.year == 2025 and r.vigente is False for r in hist_results)
+
+        # Verify persistent PostgreSQL query_logs, escalation ticket, and staff review
+        history_repo = PostgresQueryHistoryRepository(scoped_url)
+        logged_id = history_repo.log_query(
+            QueryResponse(
+                question="¿Hay subvención para aerotermia?",
+                answer="No consta en la normativa vigente.",
+                citations=[],
+                retrieved_chunks=vado_results[:2],
+                grounded=False,
+                abstained=True,
+                confidence=0.1,
+                abstention_reason="Sin evidencia",
+                escalation_draft=EscalationDraft(
+                    suggested_department="Área de Hacienda, Tributos y Subvenciones",
+                    citizen_question="¿Hay subvención para aerotermia?",
+                    reason="Sin evidencia",
+                    checked_sources=[],
+                    draft_message="Derivación de prueba",
+                    priority="high",
+                ),
+                retrieval_mode="hybrid",
+                reranked=False,
+                latency_ms=150.0,
+            ),
+            channel="citizen_kiosk",
+            only_active=True,
+        )
+        escalated = history_repo.submit_escalation(
+            logged_id,
+            citizen_name="Ciudadano Test",
+            citizen_contact="test@ejemplo.es",
+        )
+        assert escalated is not None
+        assert escalated.ticket_code is not None
+        assert escalated.ticket_code.startswith("ESC-")
+        assert len(escalated.retrieved_chunks) == 2
+
+        resolved = history_repo.update_review(
+            logged_id,
+            review_status="resolved",
+            staff_notes="Caso atendido en prueba de integración.",
+        )
+        assert resolved is not None
+        assert resolved.review_status == "resolved"
+        assert resolved.reviewed_at is not None
+
+        stats = history_repo.get_stats()
+        assert stats.total_queries == 1
+        assert stats.resolved_escalations == 1
     finally:
         with psycopg.connect(database_url, autocommit=True) as conn, conn.cursor() as cur:
             cur.execute(f"DROP SCHEMA IF EXISTS {test_schema} CASCADE;")
