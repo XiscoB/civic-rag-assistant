@@ -142,3 +142,25 @@ def test_ollama_network_error_raises_llm_error() -> None:
     provider = OllamaLLMProvider(base_url="http://ollama.test:11434", client=client)
     with pytest.raises(LLMError):
         provider.generate_json("sys", "user")
+
+
+def test_openai_compat_fails_fast_on_read_timeout() -> None:
+    attempts = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        raise httpx.ReadTimeout("timed out")
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    provider = OpenAICompatLLMProvider(
+        base_url="https://api.example.test/v1",
+        api_key="sk-test",
+        model="slow-model",
+        max_retries=3,
+        backoff_base_seconds=0.0,
+        client=client,
+    )
+    with pytest.raises(LLMError, match="timed out"):
+        provider.generate_json("sys", "user")
+    assert attempts == 1

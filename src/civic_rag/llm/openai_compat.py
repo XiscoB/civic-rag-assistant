@@ -106,6 +106,11 @@ class OpenAICompatLLMProvider:
                         raise LLMError("OpenAI-compatible response missing 'choices'.")
                     content = choices[0].get("message", {}).get("content", "")
                     return parse_json_defensive(str(content))
+                except httpx.TimeoutException as exc:
+                    raise LLMError(
+                        "OpenAI-compatible chat request timed out "
+                        f"after {self._timeout:.0f}s: {exc}"
+                    ) from exc
                 except httpx.HTTPError as exc:
                     last_error = exc
                     if attempt < self._max_retries - 1:
